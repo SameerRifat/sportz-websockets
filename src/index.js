@@ -1,15 +1,61 @@
-// Set up a simple Express.js server in JavaScript that listens on port 8000, uses JSON middleware, has a root GET route that returns a short message, and logs URL when the server starts.
-import express from 'express';
+import { eq } from 'drizzle-orm';
+// The 'pool' export will only exist for WebSocket and node-postgres drivers
+import { db, pool } from './db/db.js';
+import { matches } from './db/schema.js';
 
-const app = express();
-const PORT = 8000;
+async function main() {
+  try {
+    console.log('Performing CRUD operations...');
 
-app.use(express.json());
+    // CREATE: Insert a new match
+    const [newMatch] = await db
+      .insert(matches)
+      .values({
+        sport: 'Soccer',
+        homeTeam: 'Team A',
+        awayTeam: 'Team B',
+        startTime: new Date(),
+      })
+      .returning();
 
-app.get('/', (req, res) => {
-  res.send('Welcome to the Express.js server!');
-});
+    if (!newMatch) {
+      throw new Error('Failed to create match');
+    }
+    
+    console.log('✅ CREATE: New match created:', newMatch);
 
-app.listen(PORT, () => {
-  console.log(`Server is running on http://localhost:${PORT}`);
-});
+    // READ: Select the match
+    const foundMatch = await db.select().from(matches).where(eq(matches.id, newMatch.id));
+    console.log('✅ READ: Found match:', foundMatch[0]);
+
+    // UPDATE: Change the home team score
+    const [updatedMatch] = await db
+      .update(matches)
+      .set({ homeScore: 1 })
+      .where(eq(matches.id, newMatch.id))
+      .returning();
+    
+    if (!updatedMatch) {
+      throw new Error('Failed to update match');
+    }
+    
+    console.log('✅ UPDATE: Match updated:', updatedMatch);
+
+    // DELETE: Remove the match
+    await db.delete(matches).where(eq(matches.id, newMatch.id));
+    console.log('✅ DELETE: Match deleted.');
+
+    console.log('\nCRUD operations completed successfully.');
+  } catch (error) {
+    console.error('❌ Error performing CRUD operations:', error);
+    process.exitCode = 1;
+  } finally {
+    // If the pool exists, end it to close the connection
+    if (pool) {
+      await pool.end();
+      console.log('Database pool closed.');
+    }
+  }
+}
+
+main();
