@@ -48,7 +48,7 @@ async function main() {
     console.log('\nCRUD operations completed successfully.');
   } catch (error) {
     console.error('❌ Error performing CRUD operations:', error);
-    process.exit(1);
+    process.exitCode = 1;
   } finally {
     // If the pool exists, end it to close the connection
     if (pool) {
